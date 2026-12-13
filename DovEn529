@@ -3270,3 +3270,938 @@ end
 end
 
 return redzlib
+-- ============================================================
+-- DovEn529 — Enhanced RedzLib (Professional / Cyber Edition)
+-- Original library + Advanced Design Improvements
+-- ============================================================
+
+-- [1] CYBER PALETTE (neon green theme)
+redzlib.Themes.Cyber = {
+    ["Color Hub 1"] = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, Color3.fromRGB(5, 12, 5)),
+        ColorSequenceKeypoint.new(0.50, Color3.fromRGB(12, 30, 12)),
+        ColorSequenceKeypoint.new(1.00, Color3.fromRGB(5, 12, 5))
+    }),
+    ["Color Hub 2"] = Color3.fromRGB(10, 22, 10),
+    ["Color Stroke"] = Color3.fromRGB(0, 255, 136),
+    ["Color Theme"] = Color3.fromRGB(0, 255, 136),
+    ["Color Text"] = Color3.fromRGB(224, 255, 224),
+    ["Color Dark Text"] = Color3.fromRGB(128, 176, 128),
+    ["Color Danger"] = Color3.fromRGB(255, 51, 102),
+    ["Color Success"] = Color3.fromRGB(51, 255, 136),
+    ["Color Warning"] = Color3.fromRGB(255, 204, 51),
+    ["Color Info"] = Color3.fromRGB(51, 170, 255),
+    ["Color Hub 9"] = Color3.fromRGB(0, 0, 0, 0),
+}
+
+-- set default theme to Cyber
+redzlib.Save.Theme = "Cyber"
+Theme = redzlib.Themes.Cyber
+
+-- [2] FIXED UTILITIES
+Funcs.ToggleParent = function(Obj, Parent, Bool)
+    if Bool ~= nil then
+        Obj.Parent = Bool and Parent or nil
+    else
+        Obj.Parent = (Obj.Parent == nil) and Parent or nil
+    end
+    return Obj
+end
+
+-- [3] GLOW HELPER
+local function CreateGlow(parent, color, intensity, size)
+    color = color or Theme["Color Theme"]
+    intensity = intensity or 0.5
+    size = size or 1.4
+    local glow = Create("ImageLabel", parent, {
+        Name = "Glow",
+        Size = UDim2.fromScale(size, size),
+        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Image = "rbxassetid://5028857084", -- radial glow
+        ImageColor3 = color,
+        ImageTransparency = 1 - intensity,
+        ZIndex = (parent.ZIndex or 1) - 1,
+        ScaleType = "Slice",
+        SliceCenter = Rect.new(24, 24, 276, 276),
+    })
+    -- pulse
+    task.spawn(function()
+        while glow and glow.Parent do
+            CreateTween({glow, "ImageTransparency", 1 - intensity * 0.6, 1.2, true})
+            CreateTween({glow, "ImageTransparency", 1 - intensity, 1.2, true})
+        end
+    end)
+    return glow
+end
+
+-- [4] RIPPLE EFFECT
+local function CreateRipple(parent, position)
+    local ripple = Create("Frame", parent, {
+        Name = "Ripple",
+        Size = UDim2.fromOffset(0, 0),
+        Position = position or UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Theme["Color Theme"],
+        BackgroundTransparency = 0.6,
+        ZIndex = 999,
+    })
+    Create("UICorner", ripple, { CornerRadius = UDim.new(1, 0) })
+    local maxSize = math.max(parent.AbsoluteSize.X, parent.AbsoluteSize.Y) * 2
+    CreateTween({ripple, "Size", UDim2.fromOffset(maxSize, maxSize), 0.5})
+    CreateTween({ripple, "BackgroundTransparency", 1, 0.5, true})
+    ripple:Destroy()
+    return ripple
+end
+
+-- [5] TOOLTIP
+local function CreateTooltip(parent, text)
+    local tip = Create("Frame", parent, {
+        Name = "Tooltip",
+        Size = UDim2.fromOffset(0, 0),
+        AutomaticSize = "XY",
+        Position = UDim2.fromScale(0.5, 0),
+        AnchorPoint = Vector2.new(0.5, 1),
+        BackgroundColor3 = Theme["Color Hub 2"],
+        BackgroundTransparency = 0.1,
+        Visible = false,
+        ZIndex = 9999,
+    })
+    Create("UICorner", tip, { CornerRadius = UDim.new(0, 6) })
+    Create("UIStroke", tip, { Color = Theme["Color Stroke"], Thickness = 1 })
+    local label = Create("TextLabel", tip, {
+        Text = text,
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextColor3 = Theme["Color Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(0, 0),
+        AutomaticSize = "XY",
+        Padding = UDim.new(0, 6),
+    })
+    Create("UIPadding", tip, { PaddingLeft = UDim.new(0,8), PaddingRight = UDim.new(0,8), PaddingTop = UDim.new(0,4), PaddingBottom = UDim.new(0,4) })
+    parent.MouseEnter:Connect(function()
+        tip.Visible = true
+        tip.Position = UDim2.new(0.5, 0, 0, -6)
+    end)
+    parent.MouseLeave:Connect(function() tip.Visible = false end)
+    return tip
+end
+
+-- [6] BADGE
+local function CreateBadge(parent, text, color)
+    color = color or Theme["Color Danger"]
+    local badge = Create("Frame", parent, {
+        Name = "Badge",
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.new(1, -6, 0, -6),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = color,
+        ZIndex = 999,
+    })
+    Create("UICorner", badge, { CornerRadius = UDim.new(1, 0) })
+    Create("TextLabel", badge, {
+        Text = text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        TextColor3 = Color3.new(1,1,1),
+        BackgroundTransparency = 1,
+        Size = UDim2.fromScale(1,1),
+    })
+    return badge
+end
+
+-- [7] SPINNER
+local function CreateSpinner(parent, size, color)
+    size = size or 20
+    color = color or Theme["Color Theme"]
+    local spinner = Create("Frame", parent, {
+        Name = "Spinner",
+        Size = UDim2.fromOffset(size, size),
+        BackgroundTransparency = 1,
+    })
+    local arc = Create("ImageLabel", spinner, {
+        Size = UDim2.fromScale(1,1),
+        BackgroundTransparency = 1,
+        Image = "rbxassetid://4965945816",
+        ImageColor3 = color,
+    })
+    task.spawn(function()
+        local r = 0
+        while spinner and spinner.Parent do
+            r = (r + 6) % 360
+            arc.Rotation = r
+            task.wait(0.016)
+        end
+    end)
+    return spinner
+end
+
+-- [8] PROGRESS BAR
+local function CreateProgress(parent, value, max, color)
+    value = value or 0
+    max = max or 100
+    color = color or Theme["Color Theme"]
+    local container = Create("Frame", parent, {
+        Name = "Progress",
+        Size = UDim2.new(1, 0, 0, 6),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", container, { CornerRadius = UDim.new(1,0) })
+    local fill = Create("Frame", container, {
+        Name = "Fill",
+        Size = UDim2.fromScale(value/max, 1),
+        BackgroundColor3 = color,
+    })
+    Create("UICorner", fill, { CornerRadius = UDim.new(1,0) })
+    Create("UIGradient", fill, {
+        Color = ColorSequence.new(color, Color3.new(1,1,1)),
+        Transparency = NumberSequence.new(0.3, 0),
+    })
+    return container, fill
+end
+
+-- [9] TOGGLE
+local function CreateToggle(parent, default, callback)
+    default = default or false
+    local container = Create("Frame", parent, {
+        Name = "Toggle",
+        Size = UDim2.fromOffset(44, 22),
+        BackgroundColor3 = default and Theme["Color Theme"] or Theme["Color Hub 2"],
+    })
+    Create("UICorner", container, { CornerRadius = UDim.new(1,0) })
+    local knob = Create("Frame", container, {
+        Size = UDim2.fromOffset(18, 18),
+        Position = default and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 2, 0.5, 0),
+        AnchorPoint = Vector2.new(0, 0.5),
+        BackgroundColor3 = Color3.new(1,1,1),
+    })
+    Create("UICorner", knob, { CornerRadius = UDim.new(1,0) })
+    local state = default
+    container.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            state = not state
+            CreateTween({container, "BackgroundColor3", state and Theme["Color Theme"] or Theme["Color Hub 2"], 0.2})
+            CreateTween({knob, "Position", state and UDim2.new(1,-20,0.5,0) or UDim2.new(0,2,0.5,0), 0.2})
+            if callback then callback(state) end
+        end
+    end)
+    return container, function() return state end
+end
+
+-- [10] SLIDER
+local function CreateSlider(parent, min, max, default, callback)
+    min = min or 0; max = max or 100; default = default or 50
+    local container = Create("Frame", parent, {
+        Name = "Slider",
+        Size = UDim2.new(1, 0, 0, 24),
+        BackgroundTransparency = 1,
+    })
+    local track = Create("Frame", container, {
+        Size = UDim2.new(1, 0, 0, 4),
+        Position = UDim2.fromScale(0, 0.5),
+        AnchorPoint = Vector2.new(0, 0.5),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", track, { CornerRadius = UDim.new(1,0) })
+    local fill = Create("Frame", track, {
+        Size = UDim2.fromScale((default-min)/(max-min), 1),
+        BackgroundColor3 = Theme["Color Theme"],
+    })
+    Create("UICorner", fill, { CornerRadius = UDim.new(1,0) })
+    local handle = Create("Frame", track, {
+        Size = UDim2.fromOffset(14, 14),
+        Position = UDim2.fromScale((default-min)/(max-min), 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Color3.new(1,1,1),
+        ZIndex = 2,
+    })
+    Create("UICorner", handle, { CornerRadius = UDim.new(1,0) })
+    CreateGlow(handle, Theme["Color Theme"], 0.6, 2)
+    local dragging = false
+    handle.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end
+    end)
+    UserInputService.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    end)
+    RunService.RenderStepped:Connect(function()
+        if dragging then
+            local mx = UserInputService:GetMouseLocation().X
+            local rel = (mx - track.AbsolutePosition.X) / track.AbsoluteSize.X
+            rel = math.clamp(rel, 0, 1)
+            fill.Size = UDim2.fromScale(rel, 1)
+            handle.Position = UDim2.fromScale(rel, 0.5)
+            local val = min + (max-min)*rel
+            if callback then callback(val) end
+        end
+    end)
+    return container
+end
+
+-- [11] TABS
+local function CreateTabs(parent, tabs)
+    tabs = tabs or {}
+    local container = Create("Frame", parent, {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+    })
+    local tabBar = Create("Frame", container, {
+        Size = UDim2.new(1, 0, 0, 32),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", tabBar, { CornerRadius = UDim.new(0,6) })
+    local indicator = Create("Frame", tabBar, {
+        Size = UDim2.fromOffset(0, 2),
+        Position = UDim2.new(0, 0, 1, -2),
+        BackgroundColor3 = Theme["Color Theme"],
+        ZIndex = 2,
+    })
+    local content = Create("Frame", container, {
+        Size = UDim2.new(1, 0, 1, -36),
+        Position = UDim2.fromOffset(0, 36),
+        BackgroundTransparency = 1,
+    })
+    local pages = {}
+    for i, t in ipairs(tabs) do
+        local btn = Create("TextButton", tabBar, {
+            Text = t.name or ("Tab "..i),
+            Font = Enum.Font.GothamMedium,
+            TextSize = 12,
+            TextColor3 = Theme["Color Dark Text"],
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1/#tabs, 0, 1, 0),
+            Position = UDim2.fromScale((i-1)/#tabs, 0),
+        })
+        local page = Create("Frame", content, {
+            Size = UDim2.fromScale(1,1),
+            BackgroundTransparency = 1,
+            Visible = (i == 1),
+        })
+        pages[i] = page
+        if t.build then t.build(page) end
+        btn.MouseButton1Click:Connect(function()
+            for j, p in ipairs(pages) do p.Visible = (j == i) end
+            -- move indicator
+            local relX = (i-1)/#tabs
+            CreateTween({indicator, "Position", UDim2.new(relX, 4, 1, -2), 0.2})
+            CreateTween({indicator, "Size", UDim2.new(1/#tabs, -8, 0, 2), 0.2})
+            for _, b in ipairs(tabBar:GetChildren()) do
+                if b:IsA("TextButton") then
+                    b.TextColor3 = (b == btn) and Theme["Color Text"] or Theme["Color Dark Text"]
+                end
+            end
+        end)
+    end
+    -- init indicator
+    indicator.Size = UDim2.new(1/#tabs, -8, 0, 2)
+    indicator.Position = UDim2.new(0, 4, 1, -2)
+    return container, pages
+end
+
+-- [12] TOAST NOTIFICATIONS
+local toastContainer
+local function InitToasts()
+    if toastContainer then return toastContainer end
+    toastContainer = Create("Frame", ScreenGui, {
+        Name = "ToastContainer",
+        Size = UDim2.new(0, 300, 1, -40),
+        Position = UDim2.new(1, -320, 0, 20),
+        BackgroundTransparency = 1,
+        ZIndex = 9999,
+    })
+    Create("UIListLayout", toastContainer, {
+        SortOrder = "LayoutOrder",
+        Padding = UDim.new(0, 8),
+        VerticalAlignment = "Top",
+    })
+    return toastContainer
+end
+local function CreateToast(message, typ, duration)
+    InitToasts()
+    typ = typ or "info"
+    duration = duration or 3
+    local colors = { info = Theme["Color Info"], success = Theme["Color Success"], warning = Theme["Color Warning"], error = Theme["Color Danger"] }
+    local c = colors[typ] or colors.info
+    local toast = Create("Frame", toastContainer, {
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = "Y",
+        BackgroundColor3 = Theme["Color Hub 2"],
+        BackgroundTransparency = 0.05,
+        ClipsDescendants = true,
+    })
+    Create("UICorner", toast, { CornerRadius = UDim.new(0, 8) })
+    Create("UIStroke", toast, { Color = c, Thickness = 1 })
+    local bar = Create("Frame", toast, {
+        Size = UDim2.new(0, 4, 1, 0),
+        BackgroundColor3 = c,
+    })
+    local lbl = Create("TextLabel", toast, {
+        Text = message,
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Theme["Color Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -20, 0, 0),
+        AutomaticSize = "Y",
+        Position = UDim2.fromOffset(16, 8),
+        TextWrapped = true,
+        TextXAlignment = "Left",
+    })
+    Create("UIPadding", toast, { PaddingTop = UDim.new(0,8), PaddingBottom = UDim.new(0,8), PaddingRight = UDim.new(0,8) })
+    -- slide in
+    toast.Position = UDim2.fromOffset(320, 0)
+    CreateTween({toast, "Position", UDim2.fromOffset(0, 0), 0.3})
+    task.delay(duration, function()
+        CreateTween({toast, "Position", UDim2.fromOffset(320, 0), 0.3, true})
+        toast:Destroy()
+    end)
+    return toast
+end
+
+-- [13] MODAL
+local function CreateModal(title, content, onClose)
+    local backdrop = Create("Frame", ScreenGui, {
+        Name = "ModalBackdrop",
+        Size = UDim2.fromScale(1,1),
+        BackgroundColor3 = Color3.new(0,0,0),
+        BackgroundTransparency = 1,
+        ZIndex = 9998,
+    })
+    CreateTween({backdrop, "BackgroundTransparency", 0.5, 0.2})
+    local modal = Create("Frame", backdrop, {
+        Name = "Modal",
+        Size = UDim2.fromOffset(400, 260),
+        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Theme["Color Hub 2"],
+        ZIndex = 9999,
+    })
+    Create("UICorner", modal, { CornerRadius = UDim.new(0, 10) })
+    Create("UIStroke", modal, { Color = Theme["Color Stroke"], Thickness = 1 })
+    CreateGlow(modal, Theme["Color Theme"], 0.4, 1.1)
+    local header = Create("Frame", modal, {
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundTransparency = 1,
+    })
+    Create("TextLabel", header, {
+        Text = title or "Modal",
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextColor3 = Theme["Color Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -40, 1, 0),
+        Position = UDim2.fromOffset(12, 0),
+        TextXAlignment = "Left",
+    })
+    local closeBtn = Create("TextButton", header, {
+        Text = "×",
+        Font = Enum.Font.GothamBold,
+        TextSize = 20,
+        TextColor3 = Theme["Color Dark Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(30, 30),
+        Position = UDim2.new(1, -34, 0.5, 0),
+        AnchorPoint = Vector2.new(0, 0.5),
+    })
+    local body = Create("Frame", modal, {
+        Size = UDim2.new(1, -24, 1, -48),
+        Position = UDim2.fromOffset(12, 42),
+        BackgroundTransparency = 1,
+    })
+    if content then content.Parent = body end
+    -- open anim
+    modal.Size = UDim2.fromOffset(360, 220)
+    modal.BackgroundTransparency = 1
+    CreateTween({modal, "Size", UDim2.fromOffset(400, 260), 0.25})
+    CreateTween({modal, "BackgroundTransparency", 0, 0.25})
+    local function close()
+        CreateTween({modal, "Size", UDim2.fromOffset(360, 220), 0.2, true})
+        CreateTween({backdrop, "BackgroundTransparency", 1, 0.2, true})
+        backdrop:Destroy()
+        if onClose then onClose() end
+    end
+    closeBtn.MouseButton1Click:Connect(close)
+    backdrop.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 and inp.Target == backdrop then close() end
+    end)
+    return modal, close
+end
+
+-- [14] DROPDOWN
+local function CreateDropdown(parent, options, callback)
+    options = options or {}
+    local container = Create("Frame", parent, {
+        Size = UDim2.new(1, 0, 0, 32),
+        BackgroundTransparency = 1,
+        ClipsDescendants = false,
+        ZIndex = 50,
+    })
+    local header = Create("Frame", container, {
+        Size = UDim2.new(1, 0, 0, 32),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", header, { CornerRadius = UDim.new(0, 6) })
+    Create("UIStroke", header, { Color = Theme["Color Stroke"], Thickness = 1 })
+    local selected = Create("TextLabel", header, {
+        Text = options[1] or "Select...",
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Theme["Color Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -30, 1, 0),
+        Position = UDim2.fromOffset(10, 0),
+        TextXAlignment = "Left",
+    })
+    local arrow = Create("TextLabel", header, {
+        Text = "▾",
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextColor3 = Theme["Color Dark Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(20, 32),
+        Position = UDim2.new(1, -24, 0, 0),
+    })
+    local list = Create("Frame", container, {
+        Size = UDim2.new(1, 0, 0, 0),
+        Position = UDim2.fromOffset(0, 34),
+        BackgroundColor3 = Theme["Color Hub 2"],
+        ClipsDescendants = true,
+        Visible = false,
+        ZIndex = 51,
+    })
+    Create("UICorner", list, { CornerRadius = UDim.new(0, 6) })
+    Create("UIStroke", list, { Color = Theme["Color Stroke"], Thickness = 1 })
+    Create("UIListLayout", list, { SortOrder = "LayoutOrder" })
+    local open = false
+    for _, opt in ipairs(options) do
+        local item = Create("TextButton", list, {
+            Text = opt,
+            Font = Enum.Font.Gotham,
+            TextSize = 12,
+            TextColor3 = Theme["Color Text"],
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 28),
+            TextXAlignment = "Left",
+        })
+        Create("UIPadding", item, { PaddingLeft = UDim.new(0, 10) })
+        item.MouseEnter:Connect(function() item.BackgroundTransparency = 0.7 end)
+        item.MouseLeave:Connect(function() item.BackgroundTransparency = 1 end)
+        item.MouseButton1Click:Connect(function()
+            selected.Text = opt
+            open = false
+            list.Visible = false
+            CreateTween({list, "Size", UDim2.new(1,0,0,0), 0.15})
+            if callback then callback(opt) end
+        end)
+    end
+    header.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            open = not open
+            list.Visible = true
+            local h = open and (#options * 28) or 0
+            CreateTween({list, "Size", UDim2.new(1,0,0,h), 0.2})
+            CreateTween({arrow, "Rotation", open and 180 or 0, 0.2})
+        end
+    end)
+    return container
+end
+
+-- [15] ACCORDION
+local function CreateAccordion(parent, items)
+    local container = Create("Frame", parent, {
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = "Y",
+        BackgroundTransparency = 1,
+    })
+    Create("UIListLayout", container, { SortOrder = "LayoutOrder", Padding = UDim.new(0, 4) })
+    for _, it in ipairs(items or {}) do
+        local block = Create("Frame", container, {
+            Size = UDim2.new(1, 0, 0, 32),
+            BackgroundColor3 = Theme["Color Hub 2"],
+            ClipsDescendants = true,
+        })
+        Create("UICorner", block, { CornerRadius = UDim.new(0, 6) })
+        local hdr = Create("TextButton", block, {
+            Text = it.title or "Section",
+            Font = Enum.Font.GothamMedium,
+            TextSize = 12,
+            TextColor3 = Theme["Color Text"],
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 32),
+            TextXAlignment = "Left",
+        })
+        Create("UIPadding", hdr, { PaddingLeft = UDim.new(0, 10) })
+        local body = Create("Frame", block, {
+            Size = UDim2.new(1, 0, 0, 0),
+            Position = UDim2.fromOffset(0, 32),
+            BackgroundTransparency = 1,
+        })
+        if it.content then it.content.Parent = body end
+        local open = false
+        hdr.MouseButton1Click:Connect(function()
+            open = not open
+            local h = open and (it.height or 100) or 0
+            CreateTween({block, "Size", UDim2.new(1, 0, 0, 32 + h), 0.25})
+            CreateTween({body, "Size", UDim2.new(1, 0, 0, h), 0.25})
+        end)
+    end
+    return container
+end
+
+-- [16] SKELETON (shimmer)
+local function CreateSkeleton(parent, w, h)
+    w = w or 100; h = h or 14
+    local sk = Create("Frame", parent, {
+        Size = UDim2.fromOffset(w, h),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", sk, { CornerRadius = UDim.new(0, 4) })
+    local shimmer = Create("Frame", sk, {
+        Size = UDim2.fromScale(0.4, 1),
+        BackgroundColor3 = Theme["Color Text"],
+        BackgroundTransparency = 0.85,
+    })
+    Create("UIGradient", shimmer, {
+        Color = ColorSequence.new(Color3.new(1,1,1), Color3.new(0.5,0.5,0.5)),
+        Transparency = NumberSequence.new(0.9, 0.6),
+    })
+    task.spawn(function()
+        while sk and sk.Parent do
+            shimmer.Position = UDim2.fromScale(-0.4, 0)
+            CreateTween({shimmer, "Position", UDim2.fromScale(1.4, 0), 1.2, true})
+            task.wait(0.2)
+        end
+    end)
+    return sk
+end
+
+-- [17] CONTEXT MENU
+local function CreateContextMenu(parent, items)
+    local menu = Create("Frame", ScreenGui, {
+        Name = "ContextMenu",
+        Size = UDim2.fromOffset(160, 0),
+        AutomaticSize = "Y",
+        BackgroundColor3 = Theme["Color Hub 2"],
+        Visible = false,
+        ZIndex = 9999,
+    })
+    Create("UICorner", menu, { CornerRadius = UDim.new(0, 6) })
+    Create("UIStroke", menu, { Color = Theme["Color Stroke"], Thickness = 1 })
+    Create("UIListLayout", menu, { SortOrder = "LayoutOrder" })
+    for _, it in ipairs(items or {}) do
+        local btn = Create("TextButton", menu, {
+            Text = it.label or "Item",
+            Font = Enum.Font.Gotham,
+            TextSize = 12,
+            TextColor3 = Theme["Color Text"],
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 26),
+            TextXAlignment = "Left",
+        })
+        Create("UIPadding", btn, { PaddingLeft = UDim.new(0, 10) })
+        btn.MouseEnter:Connect(function() btn.BackgroundTransparency = 0.7 end)
+        btn.MouseLeave:Connect(function() btn.BackgroundTransparency = 1 end)
+        btn.MouseButton1Click:Connect(function()
+            menu.Visible = false
+            if it.callback then it.callback() end
+        end)
+    end
+    parent.MouseButton2Click:Connect(function()
+        local mp = UserInputService:GetMouseLocation()
+        menu.Position = UDim2.fromOffset(mp.X, mp.Y)
+        menu.Visible = true
+    end)
+    UserInputService.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            task.delay(0.05, function() menu.Visible = false end)
+        end
+    end)
+    return menu
+end
+
+-- [18] CIRCULAR AVATAR BUTTON + 4 DEVELOPER SLOTS
+local function CreateAvatarButton(parent, imageUrl, name, role, callback)
+    local wrap = Create("Frame", parent, {
+        Size = UDim2.fromOffset(72, 96),
+        BackgroundTransparency = 1,
+    })
+    local circle = Create("Frame", wrap, {
+        Size = UDim2.fromOffset(64, 64),
+        Position = UDim2.fromScale(0.5, 0),
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundColor3 = Theme["Color Hub 2"],
+    })
+    Create("UICorner", circle, { CornerRadius = UDim.new(1, 0) })
+    Create("UIStroke", circle, { Color = Theme["Color Stroke"], Thickness = 2 })
+    CreateGlow(circle, Theme["Color Theme"], 0.5, 1.3)
+    local img = Create("ImageLabel", circle, {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Image = imageUrl or "",
+        ScaleType = "Crop",
+    })
+    Create("UICorner", img, { CornerRadius = UDim.new(1, 0) })
+    local nm = Create("TextLabel", wrap, {
+        Text = name or "Dev",
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextColor3 = Theme["Color Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 14),
+        Position = UDim2.fromOffset(0, 68),
+        TextXAlignment = "Center",
+    })
+    local rl = Create("TextLabel", wrap, {
+        Text = role or "Developer",
+        Font = Enum.Font.Gotham,
+        TextSize = 9,
+        TextColor3 = Theme["Color Dark Text"],
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 12),
+        Position = UDim2.fromOffset(0, 82),
+        TextXAlignment = "Center",
+    })
+    circle.MouseEnter:Connect(function()
+        CreateTween({circle, "Size", UDim2.fromOffset(68, 68), 0.2})
+    end)
+    circle.MouseLeave:Connect(function()
+        CreateTween({circle, "Size", UDim2.fromOffset(64, 64), 0.2})
+    end)
+    circle.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            CreateRipple(circle, UDim2.fromScale(0.5, 0.5))
+            if callback then callback() end
+        end
+    end)
+    return wrap
+end
+
+local function CreateDevTeamPanel(parent, devs)
+    devs = devs or {
+        { name = "Redz", role = "Lead Dev", img = "", cb = function() end },
+        { name = "Zed", role = "UI/UX", img = "", cb = function() end },
+        { name = "Nova", role = "Backend", img = "", cb = function() end },
+        { name = "Kilo", role = "QA", img = "", cb = function() end },
+    }
+    local panel = Create("Frame", parent, {
+        Name = "DevTeamPanel",
+        Size = UDim2.new(1, 0, 0, 120),
+        BackgroundTransparency = 1,
+    })
+    Create("UIListLayout", panel, {
+        FillDirection = "Horizontal",
+        SortOrder = "LayoutOrder",
+        Padding = UDim.new(0, 12),
+        HorizontalAlignment = "Center",
+    })
+    for _, d in ipairs(devs) do
+        CreateAvatarButton(panel, d.img, d.name, d.role, d.cb)
+    end
+    return panel
+end
+
+-- [19] PARTICLE SYSTEM (advanced)
+local ParticleSystem = {}
+function ParticleSystem:Spawn(parent, opts)
+    opts = opts or {}
+    local count = opts.count or 20
+    local color = opts.color or Theme["Color Theme"]
+    local lifetime = opts.lifetime or 1.5
+    local speed = opts.speed or 80
+    local size = opts.size or 4
+    local gravity = opts.gravity or 0
+    local origin = opts.origin or UDim2.fromScale(0.5, 0.5)
+    for i = 1, count do
+        local p = Create("Frame", parent, {
+            Size = UDim2.fromOffset(size, size),
+            Position = origin,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundColor3 = color,
+            BackgroundTransparency = 0,
+            ZIndex = 999,
+        })
+        Create("UICorner", p, { CornerRadius = UDim.new(1, 0) })
+        local angle = math.random() * math.pi * 2
+        local vel = speed * (0.5 + math.random() * 0.5)
+        local vx, vy = math.cos(angle) * vel, math.sin(angle) * vel
+        task.spawn(function()
+            local t = 0
+            local dt = 0.016
+            local x, y = 0, 0
+            while t < lifetime and p.Parent do
+                t = t + dt
+                vy = vy + gravity * dt
+                x = x + vx * dt
+                y = y + vy * dt
+                p.Position = UDim2.new(origin.X.Scale, origin.X.Offset + x, origin.Y.Scale, origin.Y.Offset + y)
+                p.BackgroundTransparency = t / lifetime
+                p.Size = UDim2.fromOffset(size * (1 - t / lifetime * 0.5), size * (1 - t / lifetime * 0.5))
+                task.wait(dt)
+            end
+            p:Destroy()
+        end)
+    end
+end
+
+-- [20] MORPHING / MAGNETIC HOVER (attach to any button)
+local function EnableMagnetic(btn, strength)
+    strength = strength or 0.15
+    btn.MouseMove:Connect(function()
+        local mp = UserInputService:GetMouseLocation()
+        local center = btn.AbsolutePosition + btn.AbsoluteSize / 2
+        local dx = (mp.X - center.X) * strength
+        local dy = (mp.Y - center.Y) * strength
+        CreateTween({btn, "Position", btn.Position + UDim2.fromOffset(dx, dy), 0.15})
+    end)
+    btn.MouseLeave:Connect(function()
+        CreateTween({btn, "Position", UDim2.fromOffset(0,0) + btn.Position - btn.Position, 0.3})
+    end)
+end
+
+-- [21] ANIMATED STROKE (energy border)
+local function EnableAnimatedStroke(parent, color)
+    color = color or Theme["Color Theme"]
+    local stroke = Create("UIStroke", parent, {
+        Color = color,
+        Thickness = 1.5,
+        Transparency = 0.3,
+    })
+    local grad = Create("UIGradient", stroke, {
+        Color = ColorSequence.new(color, Color3.new(1,1,1), color),
+        Transparency = NumberSequence.new(0, 0.6, 0),
+    })
+    task.spawn(function()
+        local r = 0
+        while parent and parent.Parent do
+            r = (r + 2) % 360
+            grad.Rotation = r
+            task.wait(0.016)
+        end
+    end)
+    return stroke
+end
+
+-- [22] PULSE GLOW (for active elements)
+local function EnablePulseGlow(parent, color)
+    color = color or Theme["Color Theme"]
+    local glow = CreateGlow(parent, color, 0.4, 1.5)
+    task.spawn(function()
+        while parent and parent.Parent do
+            CreateTween({glow, "ImageTransparency", 0.3, 0.8, true})
+            CreateTween({glow, "ImageTransparency", 0.7, 0.8, true})
+        end
+    end)
+    return glow
+end
+
+-- [23] ENHANCED BUTTON (Variant + State)
+local function CreateButton(parent, opts)
+    opts = opts or {}
+    local variant = opts.variant or "solid" -- solid, outline, ghost, gradient, neon
+    local size = opts.size or "md"
+    local sizes = { sm = UDim2.fromOffset(80, 28), md = UDim2.fromOffset(120, 34), lg = UDim2.fromOffset(160, 42), icon = UDim2.fromOffset(34, 34) }
+    local btn = Create("TextButton", parent, {
+        Text = opts.text or "Button",
+        Font = Enum.Font.GothamMedium,
+        TextSize = (size == "sm") and 11 or 13,
+        TextColor3 = (variant == "outline" or variant == "ghost") and Theme["Color Theme"] or Theme["Color Text"],
+        BackgroundColor3 = (variant == "ghost") and Theme["Color Hub 9"] or Theme["Color Hub 2"],
+        Size = sizes[size] or sizes.md,
+        AutoButtonColor = false,
+    })
+    Create("UICorner", btn, { CornerRadius = UDim.new(0, 6) })
+    if variant == "solid" then
+        Create("UIGradient", btn, { Color = Theme["Color Hub 1"] })
+    elseif variant == "outline" then
+        Create("UIStroke", btn, { Color = Theme["Color Stroke"], Thickness = 1.5 })
+    elseif variant == "neon" then
+        Create("UIStroke", btn, { Color = Theme["Color Theme"], Thickness = 2 })
+        EnableAnimatedStroke(btn, Theme["Color Theme"])
+        CreateGlow(btn, Theme["Color Theme"], 0.5, 1.4)
+    elseif variant == "gradient" then
+        Create("UIGradient", btn, { Color = ColorSequence.new(Theme["Color Theme"], Theme["Color Info"]) })
+    end
+    -- left icon
+    if opts.leftIcon then
+        local ic = Create("ImageLabel", btn, {
+            Image = opts.leftIcon,
+            Size = UDim2.fromOffset(16, 16),
+            Position = UDim2.fromOffset(10, 0),
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundTransparency = 1,
+            ImageColor3 = btn.TextColor3,
+        })
+    end
+    -- hover
+    btn.MouseEnter:Connect(function()
+        CreateTween({btn, "BackgroundTransparency", variant == "ghost" and 0.7 or 0, 0.15})
+        CreateTween({btn, "Size", (sizes[size] or sizes.md) + UDim2.fromOffset(2, 1), 0.15})
+    end)
+    btn.MouseLeave:Connect(function()
+        CreateTween({btn, "BackgroundTransparency", variant == "ghost" and 1 or 0, 0.15})
+        CreateTween({btn, "Size", sizes[size] or sizes.md, 0.15})
+    end)
+    btn.MouseButton1Down:Connect(function()
+        CreateTween({btn, "Size", (sizes[size] or sizes.md) - UDim2.fromOffset(2, 1), 0.08})
+        local mp = UserInputService:GetMouseLocation()
+        CreateRipple(btn, UDim2.fromOffset(mp.X - btn.AbsolutePosition.X, mp.Y - btn.AbsolutePosition.Y))
+    end)
+    btn.MouseButton1Up:Connect(function()
+        CreateTween({btn, "Size", sizes[size] or sizes.md, 0.15})
+    end)
+    if opts.onClick then btn.MouseButton1Click:Connect(opts.onClick) end
+    -- state setters
+    btn.SetLoading = function(loading)
+        if loading then
+            btn.Text = ""
+            CreateSpinner(btn, 16, btn.TextColor3)
+            btn.AutoButtonColor = false
+        else
+            for _, c in ipairs(btn:GetChildren()) do if c.Name == "Spinner" then c:Destroy() end end
+            btn.Text = opts.text or "Button"
+        end
+    end
+    btn.SetSuccess = function()
+        btn.Text = "✓"
+        btn.BackgroundColor3 = Theme["Color Success"]
+    end
+    btn.SetError = function()
+        btn.Text = "✗"
+        btn.BackgroundColor3 = Theme["Color Danger"]
+        -- shake
+        local orig = btn.Position
+        for i = 1, 4 do
+            CreateTween({btn, "Position", orig + UDim2.fromOffset((i%2==0 and 4 or -4), 0), 0.05, true})
+        end
+        CreateTween({btn, "Position", orig, 0.05})
+    end
+    return btn
+end
+
+-- [24] EXPORT
+redzlib.CreateGlow = CreateGlow
+redzlib.CreateRipple = CreateRipple
+redzlib.CreateTooltip = CreateTooltip
+redzlib.CreateBadge = CreateBadge
+redzlib.CreateSpinner = CreateSpinner
+redzlib.CreateProgress = CreateProgress
+redzlib.CreateToggle = CreateToggle
+redzlib.CreateSlider = CreateSlider
+redzlib.CreateTabs = CreateTabs
+redzlib.CreateToast = CreateToast
+redzlib.CreateModal = CreateModal
+redzlib.CreateDropdown = CreateDropdown
+redzlib.CreateAccordion = CreateAccordion
+redzlib.CreateSkeleton = CreateSkeleton
+redzlib.CreateContextMenu = CreateContextMenu
+redzlib.CreateAvatarButton = CreateAvatarButton
+redzlib.CreateDevTeamPanel = CreateDevTeamPanel
+redzlib.ParticleSystem = ParticleSystem
+redzlib.EnableMagnetic = EnableMagnetic
+redzlib.EnableAnimatedStroke = EnableAnimatedStroke
+redzlib.EnablePulseGlow = EnablePulseGlow
+redzlib.CreateButton = CreateButton
+
+print("[DovEn529] Enhanced Cyber Edition loaded — " .. #redzlib.Icons .. " icons, " .. 24 .. " modules")
